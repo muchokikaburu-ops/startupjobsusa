@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  
+  
+}
+
+/////////////////////////////////////////////////////
+// ENUMS
+/////////////////////////////////////////////////////
+
+enum UserRole {
+  JOB_SEEKER
+  EMPLOYER
+  ADMIN
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  FREELANCE
+}
+
+enum RemoteType {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+
+enum ExperienceLevel {
+  ENTRY
+  MID
+  SENIOR
+  LEAD
+}
+
+enum SalaryPeriod {
+  HOURLY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum JobStatus {
+  DRAFT
+  PENDING_PAYMENT
+  PENDING_APPROVAL
+  PUBLISHED
+  EXPIRED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+/////////////////////////////////////////////////////
+// USER
+/////////////////////////////////////////////////////
+
+model User {
+  id              String   @id @default(cuid())
+
+  name            String
+
+  email           String   @unique
+
+  passwordHash    String?
+
+  emailVerified   DateTime?
+
+  image           String?
+
+  role            UserRole @default(JOB_SEEKER)
+
+  companies       Company[]
+
+  accounts        Account[]
+
+  sessions        Session[]
+
+  createdAt       DateTime @default(now())
+
+  updatedAt       DateTime @updatedAt
+
+  @@index([email])
+}
+/////////////////////////////////////////////////////
+// COMPANY
+/////////////////////////////////////////////////////
+
+model Company {
+  id             String   @id @default(cuid())
+
+  name           String
+  slug           String   @unique
+
+  logo           String?
+
+  website        String?
+
+  industry       String?
+
+  headquarters   String?
+
+  description    String?
+
+  ownerId        String
+  owner          User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  jobs           Job[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([slug])
+}
+
+/////////////////////////////////////////////////////
+// CATEGORY
+/////////////////////////////////////////////////////
+
+model Category {
+  id          String @id @default(cuid())
+
+  name        String
+  slug        String @unique
+
+  jobs        Job[]
+}
+
+/////////////////////////////////////////////////////
+// JOB
+/////////////////////////////////////////////////////
+
+model Job {
+  id                  String @id @default(cuid())
+
+  title               String
+
+  slug                String @unique
+
+  description         String
+
+  responsibilities    String?
+
+  requirements        String?
+
+  benefits            String?
+
+  location            String
+
+  salary              Decimal? @db.Decimal(10,2)
+
+  salaryCurrency      String @default("USD")
+
+  salaryPeriod        SalaryPeriod?
+
+  salaryVisible       Boolean @default(true)
+
+  jobType             JobType
+
+  remoteType          RemoteType
+
+  experienceLevel     ExperienceLevel
+
+  applyUrl            String?
+
+  applyEmail          String?
+
+  featured            Boolean @default(false)
+
+  status              JobStatus @default(DRAFT)
+
+  views               Int @default(0)
+
+  publishedAt         DateTime?
+
+  expiresAt           DateTime?
+
+  companyId           String
+  company             Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  categoryId          String
+  category            Category @relation(fields: [categoryId], references: [id])
+
+  payment             Payment?
+
+  createdAt           DateTime @default(now())
+
+  updatedAt           DateTime @updatedAt
+
+  @@index([slug])
+  @@index([location])
+  @@index([jobType])
+  @@index([remoteType])
+  @@index([experienceLevel])
+  @@index([status])
+  @@index([featured])
+}
+
+/////////////////////////////////////////////////////
+// PRICING PLAN
+/////////////////////////////////////////////////////
+
+model PricingPlan {
+  id              String @id @default(cuid())
+
+  name            String
+
+  description     String?
+
+  price           Decimal @db.Decimal(10,2)
+
+  durationDays    Int
+
+  featured        Boolean @default(false)
+
+  active          Boolean @default(true)
+
+  payments        Payment[]
+
+  createdAt       DateTime @default(now())
+
+  updatedAt       DateTime @updatedAt
+}
+
+/////////////////////////////////////////////////////
+// PAYMENT
+/////////////////////////////////////////////////////
+
+model Payment {
+  id                String @id @default(cuid())
+
+  amount            Decimal @db.Decimal(10,2)
+
+  currency          String @default("USD")
+
+  status            PaymentStatus @default(PENDING)
+
+  provider          String?
+
+  transactionId     String?
+
+  paidAt            DateTime?
+
+  pricingPlanId     String
+  pricingPlan       PricingPlan @relation(fields: [pricingPlanId], references: [id])
+
+  jobId             String @unique
+  job               Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  createdAt         DateTime @default(now())
+}
+
+/////////////////////////////////////////////////////
+// MODEL
+/////////////////////////////////////////////////////
+
+model Account {
+  id                String @id @default(cuid())
+
+  userId            String
+
+  type              String
+
+  provider          String
+
+  providerAccountId String
+
+  refresh_token     String?
+
+  access_token      String?
+
+  expires_at        Int?
+
+  token_type        String?
+
+  scope             String?
+
+  id_token          String?
+
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+/////////////////////////////////////////////////////
+// SESSION
+/////////////////////////////////////////////////////
+
+model Session {
+  id           String @id @default(cuid())
+
+  sessionToken String @unique
+
+  userId        String
+
+  expires       DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/////////////////////////////////////////////////////
+// VERIFICATION TOKEN
+/////////////////////////////////////////////////////
+
+model VerificationToken {
+  identifier String
+
+  token      String @unique
+
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
